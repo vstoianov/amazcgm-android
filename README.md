@@ -1,12 +1,17 @@
 # AmazCGM for Android
 
-The AmazCGM phone app sets up sensors for the AmazCGM watch app. It reads a FreeStyle Libre 2 Plus (EU) sensor over NFC once, turns on the sensor's Bluetooth stream, and hands the unlock data to the AmazCGM watch app over Bluetooth.
+The AmazCGM phone app sets up your CGM sensor for the AmazCGM watch app on Amazfit watches. It supports several sensors, and sends the details the watch needs to the watch app straight over Bluetooth.
 
-You can also pick other sensors: Libre 2 / 2+ (US) and Libre 3 / 3+ are scanned over NFC; Sibionics SG1 / SG3 and Dexcom G7 / ONE+ are set up by typing their code. AmazCGM uses Libre 2 / 2+ (EU) and Dexcom G7 / ONE+ today (verified with ONE+). Libre 2 / 2+ (EU) is the default. The data for the other sensors is already sent, so a later AmazCGM version can use it. See [docs/sensor-types.md](docs/sensor-types.md).
+**The AmazCGM watch app reads these sensors directly, with no phone app in between:**
+
+- **FreeStyle Libre 2 / 2+ (EU)**: scan the sensor once over NFC. The phone app turns on the sensor's Bluetooth stream and gives the watch the unlock data.
+- **Dexcom G7 / ONE+**: type the 4-digit pairing code from the applicator. The watch pairs with the sensor itself, either next to the Dexcom app (Coexistence) or in its place (Primary).
+
+The phone app also sets up FreeStyle Libre 2 / 2+ (US), Libre 3 / 3+ (NFC scan) and Sibionics SG1 / SG3 (typed code). It already sends their data, so a later AmazCGM watch version can use it. Libre 2 / 2+ (EU) is the default. See [docs/sensor-types.md](docs/sensor-types.md).
 
 ## Use
 
-1. Open the AmazCGM phone app and check **Sensor type** at the top. Leave it on **Libre 2 / 2+ (EU)** for the watch app today. For a Sibionics or Dexcom sensor, choose it, type its code and tap **Save code**, then skip to step 3. For Dexcom, pick **Coexistence** (the Dexcom app on the phone keeps working) or **Primary** (the watch replaces the Dexcom app) under **Watch connection** before saving.
+1. Open the AmazCGM phone app and choose your sensor under **Sensor type** at the top. For a Libre sensor go to step 2. For a Dexcom or Sibionics sensor, type its code and tap **Save code**, then skip to step 3. For Dexcom, pick **Coexistence** (the Dexcom app on the phone keeps working) or **Primary** (the watch replaces the Dexcom app) under **Watch connection** before saving.
 2. Hold the sensor against the back of the phone. The app shows the sensor serial number and patch info.
 3. Keep the watch near the phone. After a scan or **Save code**, the phone is visible to the watch over Bluetooth for 10 minutes. Tap **Make visible to watch** to open a new window.
 4. On the watch open AmazCGM and tap **Sync from phone**.
