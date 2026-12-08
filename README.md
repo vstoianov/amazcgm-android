@@ -61,7 +61,7 @@ adb install -r amazcgm-<version>.apk
 
 You can also open the APK on the phone and allow installing from that source.
 
-Release certificate SHA-256: _added with the first signed release_
+Release certificate SHA-256: `44:B2:32:C6:CB:00:95:81:73:5E:2F:7A:AE:1F:2E:34:33:5B:38:8D:AF:CF:44:A1:76:81:B1:8B:96:CC:88:D7`
 
 **Upgrading from Libre2 Key 1.9 or older:** this app was called Libre2 Key until 1.9. It now installs as a new app (`com.vstoianov.amazcgm`) next to the old one. Uninstall Libre2 Key, then scan the sensor again with AmazCGM. The old app's stored unlock codes are not carried over.
 

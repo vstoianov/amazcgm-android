@@ -50,6 +50,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to the release app; a debug-key build cannot update a release-key install.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "release" else "debug")
