@@ -43,7 +43,10 @@ class CgmTypeTest {
     fun `default is Libre 2 EU`() {
         assertEquals(CgmType.LIBRE2_EU, CgmType.DEFAULT)
         assertEquals(InputMethod.NFC, CgmType.DEFAULT.input)
-        assertEquals(listOf(CgmType.LIBRE2_EU), CgmType.entries.filter { it.amazcgmSupported })
+        assertEquals(
+            listOf(CgmType.LIBRE2_EU, CgmType.DEXCOM_ONE_PLUS),
+            CgmType.entries.filter { it.amazcgmSupported }
+        )
     }
 
     @Test

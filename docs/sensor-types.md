@@ -12,7 +12,7 @@ This table is the contract between the phone app and the watch app. A code is ne
 | `0x0103` | `259` | Abbott | FreeStyle Libre 3 / 3+ | NFC scan | Not yet |
 | `0x0201` | `513` | Sibionics | SG1 | Code | Not yet |
 | `0x0202` | `514` | Sibionics | SG3 | Code | Not yet |
-| `0x0301` | `769` | Dexcom | ONE+ | 4-digit pairing code | Not yet |
+| `0x0301` | `769` | Dexcom | ONE+ | 4-digit pairing code | Supported |
 | `0x0302` | `770` | Dexcom | G7 | 4-digit pairing code | Not yet |
 
 Vendor bytes: `0x01` Abbott, `0x02` Sibionics, `0x03` Dexcom.
@@ -53,11 +53,14 @@ The app refuses a scan when the sensor does not match the selected type, before 
   "schema": "2",
   "sensorType": "770",
   "code": "1234",
-  "serial": "SN12345"
+  "serial": "SN12345",
+  "mode": "coexist"
 }
 ```
 
-`serial` is optional. Accepted code formats:
+`mode` is sent for Dexcom only: `coexist` (default) has the watch pair on the sensor's smart-watch slot, so the Dexcom app keeps working; `primary` has it pair on the phone slot and replaces the Dexcom app. A watch that does not know the field, or gets any other value, uses `coexist`.
+
+`serial` is optional. The watch uses it to tell ONE+ sensors apart when more than one is advertising; the pairing itself uses only `code`. Accepted code formats:
 
 | Sensor | `code` format |
 |---|---|

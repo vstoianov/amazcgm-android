@@ -6,7 +6,9 @@ import org.json.JSONObject
 data class CodeEntry(
     val type: CgmType,
     val code: String,
-    val serial: String? = null
+    val serial: String? = null,
+    /** Dexcom only. Ignored for other vendors. */
+    val mode: DexcomMode? = null
 ) {
     init {
         require(type.input == InputMethod.CODE) { "${type.name} is not a code sensor" }
@@ -17,6 +19,7 @@ data class CodeEntry(
         put("sensorType", type.code.toString())
         put("code", code)
         serial?.takeIf { it.isNotBlank() }?.let { put("serial", it) }
+        if (type.vendor == CgmVendor.DEXCOM) put("mode", (mode ?: DexcomMode.DEFAULT).json)
     }
 }
 

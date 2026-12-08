@@ -2,11 +2,11 @@
 
 The AmazCGM phone app sets up sensors for the AmazCGM watch app. It reads a FreeStyle Libre 2 Plus (EU) sensor over NFC once, turns on the sensor's Bluetooth stream, and gives you the unlock data to hand to the AmazCGM watch app.
 
-You can also pick other sensors: Libre 2 / 2+ (US) and Libre 3 / 3+ are scanned over NFC; Sibionics SG1 / SG3 and Dexcom ONE+ / G7 are set up by typing their code. AmazCGM only uses Libre 2 / 2+ (EU) today, which is the default. The data for the other sensors is already sent, so a later AmazCGM version can use it. See [docs/sensor-types.md](docs/sensor-types.md).
+You can also pick other sensors: Libre 2 / 2+ (US) and Libre 3 / 3+ are scanned over NFC; Sibionics SG1 / SG3 and Dexcom G7 are set up by typing their code. AmazCGM uses Libre 2 / 2+ (EU) and Dexcom ONE+ today. Libre 2 / 2+ (EU) is the default. The data for the other sensors is already sent, so a later AmazCGM version can use it. See [docs/sensor-types.md](docs/sensor-types.md).
 
 ## Use
 
-1. Open the AmazCGM phone app and check **Sensor type** at the top. Leave it on **Libre 2 / 2+ (EU)** for the watch app today. For a Sibionics or Dexcom sensor, choose it, type its code and tap **Save code**, then skip to step 3.
+1. Open the AmazCGM phone app and check **Sensor type** at the top. Leave it on **Libre 2 / 2+ (EU)** for the watch app today. For a Sibionics or Dexcom sensor, choose it, type its code and tap **Save code**, then skip to step 3. For Dexcom, pick **Coexistence** (the Dexcom app on the phone keeps working) or **Primary** (the watch replaces the Dexcom app) under **Watch connection** before saving.
 2. Hold the sensor against the back of the phone. The app shows the sensor serial number and patch info.
 3. Tap **Share JSON** and send it to the phone that has the Zepp app, for example your iPhone. **Copy JSON** puts it on the clipboard instead, when Zepp runs on this phone.
 4. In Zepp open **Profile → your watch → App settings → AmazCGM** and tap **Paste JSON**.
@@ -49,6 +49,7 @@ Only what AmazCGM uses:
 | `streamingEnabled` | Present when this scan re-enabled streaming, so the watch resets its counter |
 | `calibration` | Factory calibration from sensor memory, when its checksum is valid |
 | `code` | Sibionics and Dexcom only: the sensor code you typed |
+| `mode` | Dexcom only: `coexist` (watch pairs next to the Dexcom app) or `primary` (watch replaces the Dexcom app) |
 
 ## Download
 

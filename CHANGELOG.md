@@ -4,6 +4,12 @@ All notable changes to the AmazCGM phone app (called Libre2 Key up to 1.9) are l
 
 ## [Unreleased]
 
+### Added
+- Dexcom: **Watch connection** choice, Coexistence (default) or Primary, sent as `mode` in the JSON. Coexistence lets the watch pair next to the Dexcom app; Primary replaces it. Changing it updates the saved JSON at once; then Sync the watch.
+
+### Changed
+- Dexcom ONE+ is marked supported. The watch pairs from the 4-digit code. `serial` stays optional and is how the watch tells sensors apart when several are advertising.
+
 ## [1.10] - 2026-11-10
 
 ### Added

@@ -38,7 +38,7 @@ enum class CgmType(
     LIBRE3(0x0103, CgmVendor.ABBOTT, "Libre 3 / 3+", InputMethod.NFC),
     SIBIONICS_SG1(0x0201, CgmVendor.SIBIONICS, "Sibionics SG1", InputMethod.CODE, Regex("^[A-Z0-9]{4,16}$")),
     SIBIONICS_SG3(0x0202, CgmVendor.SIBIONICS, "Sibionics SG3", InputMethod.CODE, Regex("^[A-Z0-9]{4,16}$")),
-    DEXCOM_ONE_PLUS(0x0301, CgmVendor.DEXCOM, "Dexcom ONE+", InputMethod.CODE, Regex("^[0-9]{4}$")),
+    DEXCOM_ONE_PLUS(0x0301, CgmVendor.DEXCOM, "Dexcom ONE+", InputMethod.CODE, Regex("^[0-9]{4}$"), amazcgmSupported = true),
     DEXCOM_G7(0x0302, CgmVendor.DEXCOM, "Dexcom G7", InputMethod.CODE, Regex("^[0-9]{4}$"));
 
     /** Normalizes user input; returns null when it does not match [codeFormat]. */
@@ -49,7 +49,7 @@ enum class CgmType(
     }
 
     companion object {
-        /** The only sensor AmazCGM supports today. Also assumed when a payload has no `sensorType`. */
+        /** Assumed when a payload has no `sensorType` (phone builds before 1.10). */
         val DEFAULT = LIBRE2_EU
 
         fun of(code: Int): CgmType? = entries.firstOrNull { it.code == code }

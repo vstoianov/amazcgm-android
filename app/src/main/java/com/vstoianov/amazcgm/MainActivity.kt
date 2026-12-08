@@ -34,6 +34,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.vstoianov.amazcgm.cgm.CgmType
 import com.vstoianov.amazcgm.cgm.CgmVendor
 import com.vstoianov.amazcgm.cgm.CodeEntry
+import com.vstoianov.amazcgm.cgm.DexcomMode
 import com.vstoianov.amazcgm.cgm.InputMethod
 import com.vstoianov.amazcgm.cgm.cgmType
 import com.vstoianov.amazcgm.databinding.ActivityMainBinding
@@ -124,6 +125,14 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         binding.copyJsonButton.setOnClickListener { copyJson() }
         binding.bleVisibleButton.setOnClickListener { makeVisibleClicked() }
         binding.saveCodeButton.setOnClickListener { saveCode() }
+        setDexcomMode(DexcomMode.of(prefs.getString(KEY_DEXCOM_MODE, null)))
+        binding.dexcomModeGroup.addOnButtonCheckedListener { _, id, checked ->
+            if (!checked) return@addOnButtonCheckedListener
+            val mode = if (id == R.id.dexcomModePrimary) DexcomMode.PRIMARY else DexcomMode.COEXIST
+            prefs.edit().putString(KEY_DEXCOM_MODE, mode.json).apply()
+            renderDexcomModeHelp(mode)
+            resaveDexcomMode(mode)
+        }
         binding.codeInput.doAfterTextChanged { binding.codeLayout.error = null }
 
         restoreStoredScan()
@@ -379,6 +388,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
                 if (type == selectedType.get()) {
                     binding.codeInput.setText(data.optString("code"))
                     binding.serialInput.setText(data.optString("serial"))
+                    if (type.vendor == CgmVendor.DEXCOM && data.has("mode")) setDexcomMode(DexcomMode.of(data.optString("mode")))
                 }
                 return
             }
@@ -602,6 +612,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         binding.sensorCard.visibility = if (nfc) View.VISIBLE else View.GONE
         binding.optionsCard.visibility = if (nfc) View.VISIBLE else View.GONE
         binding.codeCard.visibility = if (nfc) View.GONE else View.VISIBLE
+        binding.dexcomModeBox.visibility = if (type.vendor == CgmVendor.DEXCOM) View.VISIBLE else View.GONE
         binding.sensorTypeLayout.helperText =
             if (type.amazcgmSupported) null else getString(R.string.sensor_type_unsupported)
         binding.codeHint.text = getString(
@@ -618,13 +629,53 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             return
         }
         val serial = binding.serialInput.text?.toString()?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
-        val entry = CodeEntry(type, code, serial)
+        val mode = if (type.vendor == CgmVendor.DEXCOM) selectedDexcomMode() else null
+        val entry = CodeEntry(type, code, serial, mode)
         binding.codeInput.setText(code)
         lastResult = null
         prefs.edit().putString(KEY_SCAN_JSON, entry.toJson().toString()).apply()
         Toast.makeText(this, R.string.code_saved, Toast.LENGTH_SHORT).show()
         WatchHandoffService.start(this)
         renderTransferCard()
+    }
+
+    /**
+     * The watch reads the mode from the shared JSON, so a toggle change must
+     * rewrite it. Only when the stored scan is this Dexcom code entry with a
+     * different mode; a code still being typed is left for Save code.
+     */
+    private fun resaveDexcomMode(mode: DexcomMode) {
+        val json = prefs.getString(KEY_SCAN_JSON, null)?.takeIf { it.isNotBlank() } ?: return
+        try {
+            val data = JSONObject(json)
+            val type = storedType(data)
+            if (type.vendor != CgmVendor.DEXCOM || type != selectedType.get()) return
+            if (DexcomMode.of(data.optString("mode")) == mode && data.has("mode")) return
+            val code = type.normalizeCode(data.optString("code")) ?: return
+            val serial = data.optString("serial").trim().takeIf { it.isNotEmpty() }
+            prefs.edit().putString(KEY_SCAN_JSON, CodeEntry(type, code, serial, mode).toJson().toString()).apply()
+            lastResult = null
+            Toast.makeText(this, R.string.dexcom_mode_saved, Toast.LENGTH_SHORT).show()
+            WatchHandoffService.start(this)
+            renderTransferCard()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun selectedDexcomMode(): DexcomMode =
+        if (binding.dexcomModeGroup.checkedButtonId == R.id.dexcomModePrimary) DexcomMode.PRIMARY else DexcomMode.COEXIST
+
+    private fun setDexcomMode(mode: DexcomMode) {
+        binding.dexcomModeGroup.check(
+            if (mode == DexcomMode.PRIMARY) R.id.dexcomModePrimary else R.id.dexcomModeCoexist
+        )
+        renderDexcomModeHelp(mode)
+    }
+
+    private fun renderDexcomModeHelp(mode: DexcomMode) {
+        binding.dexcomModeHelp.text = getString(
+            if (mode == DexcomMode.PRIMARY) R.string.dexcom_mode_primary_help else R.string.dexcom_mode_coexist_help
+        )
     }
 
     private fun showTypeMismatch(e: TypeMismatch) {
@@ -693,6 +744,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         private const val TICK_MS = 15_000L
         private const val KEY_LAST_CODE = "last_unlock_code"
         private const val KEY_SENSOR_TYPE = "sensor_type"
+        private const val KEY_DEXCOM_MODE = "dexcom_mode"
         private const val DEFAULT_UNLOCK_CODE = 42L
         private const val DAY1_MINUTES = 24 * 60
         private const val REQ_PERMS = 1

@@ -20,6 +20,12 @@
     <string name="code_serial_helper">Printed on the sensor package. Helps the watch tell sensors apart.</string>
     <string name="code_save">Save code</string>
     <string name="code_saved">Code saved</string>
+    <string name="dexcom_mode_saved">Mode saved · Sync the watch</string>
+    <string name="dexcom_mode_title">Watch connection</string>
+    <string name="dexcom_mode_coexist">Coexistence</string>
+    <string name="dexcom_mode_primary">Primary</string>
+    <string name="dexcom_mode_coexist_help">The watch pairs on the sensor\'s smart-watch slot. The Dexcom app on your phone keeps working.</string>
+    <string name="dexcom_mode_primary_help">The watch takes the Dexcom app\'s slot. The Dexcom app stops getting readings from this sensor. Use only without the Dexcom app.</string>
 
     <!-- NFC state card -->
     <string name="nfc_ready">Ready to scan</string>
