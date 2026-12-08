@@ -13,12 +13,12 @@ import org.junit.Test
 class CodeEntryJsonTest {
 
     @Test
-    fun `dexcom G7 entry json`() {
-        val json = CodeEntry(CgmType.DEXCOM_G7, "1234").toJson()
+    fun `dexcom G7 ONE+ entry json`() {
+        val json = CodeEntry(CgmType.DEXCOM_ONE_PLUS, "1234").toJson()
         assertEquals(setOf("schema", "sensorType", "code", "mode"), json.keys().asSequence().toSet())
         assertEquals("coexist", json.getString("mode"))
         assertEquals("2", json.getString("schema"))
-        assertEquals("770", json.getString("sensorType"))
+        assertEquals("769", json.getString("sensorType"))
         assertEquals("1234", json.getString("code"))
         assertFalse(json.has("serial"))
     }

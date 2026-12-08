@@ -54,7 +54,7 @@ Instead of `keystore.properties`, the build also reads the environment variables
    scripts/release.sh 1.10 --dry-run
    ```
 
-4. Install `dist/amazcgm-1.10.apk` on a phone and check it with a real sensor: scan, Share JSON, and **Sync from phone** on the watch.
+4. Install `dist/amazcgm-1.10.apk` on a phone and check it with a real sensor: scan, **Make visible to watch**, and **Sync from phone** on the watch.
 5. Release:
 
    ```sh

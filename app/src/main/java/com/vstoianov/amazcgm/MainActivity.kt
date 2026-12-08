@@ -1,8 +1,6 @@
 package com.vstoianov.amazcgm
 
 import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -101,7 +99,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
 
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
 
-        selectedType.set(CgmType.of(prefs.getInt(KEY_SENSOR_TYPE, CgmType.DEFAULT.code)) ?: CgmType.DEFAULT)
+        selectedType.set(CgmType.of(prefs.getInt(KEY_SENSOR_TYPE, CgmType.DEFAULT.code))?.canonical() ?: CgmType.DEFAULT)
         setupSensorTypeMenu()
 
         val storedCode = prefs.getLong(KEY_LAST_CODE, DEFAULT_UNLOCK_CODE)
@@ -121,8 +119,6 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             prefs.edit().putLong(KEY_LAST_CODE, code).apply()
         }
 
-        binding.shareJsonButton.setOnClickListener { shareJson() }
-        binding.copyJsonButton.setOnClickListener { copyJson() }
         binding.bleVisibleButton.setOnClickListener { makeVisibleClicked() }
         binding.saveCodeButton.setOnClickListener { saveCode() }
         setDexcomMode(DexcomMode.of(prefs.getString(KEY_DEXCOM_MODE, null)))
@@ -378,7 +374,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         renderTransferCard()
     }
 
-    /** After a relaunch, show the last scan, which Share/Copy and Bluetooth still hand out. */
+    /** After a relaunch, show the last scan, which Bluetooth still hands out. */
     private fun restoreStoredScan() {
         val json = prefs.getString(KEY_SCAN_JSON, null)?.takeIf { it.isNotBlank() } ?: return
         try {
@@ -495,8 +491,6 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     private fun renderTransferCard() {
         if (!::binding.isInitialized) return
         val hasScan = hasStoredScan()
-        binding.shareJsonButton.isEnabled = hasScan
-        binding.copyJsonButton.isEnabled = hasScan
         renderBluetooth(hasScan)
         renderStoredSummary()
 
@@ -545,9 +539,6 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
 
     private fun hasStoredScan() = !prefs.getString(KEY_SCAN_JSON, null).isNullOrBlank()
 
-    private fun storedJson(): String? =
-        lastResult?.toJson()?.toString() ?: prefs.getString(KEY_SCAN_JSON, null)?.takeIf { it.isNotBlank() }
-
     private fun persistScanJson(result: ScanResult) {
         prefs.edit().putString(KEY_SCAN_JSON, result.toJson().toString()).apply()
     }
@@ -557,31 +548,8 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         return if (value != null && value in 1..0xFFFFFFFFL) value else DEFAULT_UNLOCK_CODE
     }
 
-    private fun copyJson() {
-        val json = storedJson() ?: return
-        val pretty = try { JSONObject(json).toString(2) } catch (_: Exception) { json }
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText(storedLabel(json), pretty))
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun shareJson() {
-        val json = storedJson() ?: return
-        val data = try { JSONObject(json) } catch (_: Exception) { null }
-        val serial = data?.optString("serial").orEmpty()
-        val body = data?.toString(2) ?: json
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "${storedLabel(json)} $serial".trim())
-            putExtra(Intent.EXTRA_TEXT, body)
-        }
-        startActivity(Intent.createChooser(intent, getString(R.string.share)))
-    }
-
     private fun setupSensorTypeMenu() {
-        val types = CgmType.entries
+        val types = CgmType.entries.filter { it.listed }
         val labels = types.map { typeMenuLabel(it) }
         binding.sensorTypeMenu.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, labels))
         binding.sensorTypeMenu.setText(typeMenuLabel(selectedType.get()), false)
@@ -692,12 +660,12 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             .show()
     }
 
-    /** Type of a stored payload. Payloads without `sensorType` predate it and are Libre 2 EU. */
+    /**
+     * Type of a stored payload, folded to the listed type (G7 → G7 / ONE+).
+     * Payloads without `sensorType` predate it and are Libre 2 EU.
+     */
     private fun storedType(data: JSONObject): CgmType =
-        data.optString("sensorType").toIntOrNull()?.let { CgmType.of(it) } ?: CgmType.DEFAULT
-
-    private fun storedLabel(json: String): String =
-        try { storedType(JSONObject(json)).label } catch (_: Exception) { CgmType.DEFAULT.label }
+        data.optString("sensorType").toIntOrNull()?.let { CgmType.of(it) }?.canonical() ?: CgmType.DEFAULT
 
     private fun renderStoredSummary() {
         val json = prefs.getString(KEY_SCAN_JSON, null)?.takeIf { it.isNotBlank() }

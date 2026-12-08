@@ -56,9 +56,7 @@
 
     <!-- Send to watch card -->
     <string name="send_title">Send to watch</string>
-    <string name="send_steps">1. Tap Share JSON and send it to the phone that has the Zepp app.\n2. In Zepp open AmazCGM settings → Paste JSON.\n3. On the watch open AmazCGM and tap Sync from phone.</string>
-    <string name="share_json">Share JSON</string>
-    <string name="copy_json">Copy JSON</string>
+    <string name="send_steps">1. Tap Make visible to watch.\n2. On the watch open AmazCGM and tap Sync from phone.</string>
     <string name="ble_title">Direct Bluetooth</string>
     <string name="ble_hint">Lets the watch pull the scan straight from this phone with Sync from phone. While visible, this phone is named AMZCGM in Bluetooth; its name is restored afterwards.</string>
     <string name="ble_make_visible">Make visible to watch</string>
@@ -88,8 +86,6 @@
     <string name="unlock_code">Unlock code</string>
     <string name="unlock_code_helper">Any number from 1 to 4294967295</string>
 
-    <string name="share">Share</string>
-    <string name="copied">Copied to clipboard</string>
 
     <string name="note_gen2">This is a generation-2 security sensor. Its BLE unlock is not covered by the open Libre 2 crypto, so the key cannot be derived here.</string>
     <string name="note_unsupported_type">Sensor type %1$s does not use the Libre 2 BLE streaming protocol.</string>

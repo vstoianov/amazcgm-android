@@ -57,6 +57,16 @@ class CgmTypeTest {
     }
 
     @Test
+    fun `G7 is folded into the G7 ONE+ entry`() {
+        assertEquals(
+            listOf(CgmType.DEXCOM_ONE_PLUS),
+            CgmType.entries.filter { it.listed && it.vendor == CgmType.DEXCOM_G7.vendor }
+        )
+        assertEquals(CgmType.DEXCOM_ONE_PLUS, CgmType.DEXCOM_G7.canonical())
+        for (type in CgmType.entries.filter { it.listed }) assertEquals(type, type.canonical())
+    }
+
+    @Test
     fun `code formats`() {
         assertEquals("1234", CgmType.DEXCOM_G7.normalizeCode(" 1234 "))
         assertNull(CgmType.DEXCOM_G7.normalizeCode("12a4"))

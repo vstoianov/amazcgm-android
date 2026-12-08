@@ -4,11 +4,18 @@ All notable changes to the AmazCGM phone app (called Libre2 Key up to 1.9) are l
 
 ## [Unreleased]
 
+## [1.11] - 2026-12-08
+
 ### Added
 - Dexcom: **Watch connection** choice, Coexistence (default) or Primary, sent as `mode` in the JSON. Coexistence lets the watch pair next to the Dexcom app; Primary replaces it. Changing it updates the saved JSON at once; then Sync the watch.
 
 ### Changed
 - Dexcom ONE+ is marked supported. The watch pairs from the 4-digit code. `serial` stays optional and is how the watch tells sensors apart when several are advertising.
+- Dexcom ONE+ and G7 are one entry, **Dexcom G7 / ONE+**, sent as `sensorType` `769`. They share the hardware platform, pairing code and Bluetooth protocol. A saved G7 selection or payload (`770`) is read as the merged entry. Verified with ONE+.
+- **Send to watch** uses direct Bluetooth only: tap **Make visible to watch**, then **Sync from phone** on the watch.
+
+### Removed
+- **Share JSON** and **Copy JSON** buttons, and the Zepp **Paste JSON** steps.
 
 ## [1.10] - 2026-11-10
 
@@ -36,7 +43,8 @@ All notable changes to the AmazCGM phone app (called Libre2 Key up to 1.9) are l
 ### Added
 - First public version: NFC scan of FreeStyle Libre 2 / 2+ (EU), BLE streaming enable, unlock data and factory calibration exported as JSON for AmazCGM.
 
-[Unreleased]: https://github.com/vstoianov/amazcgm-android/compare/v1.10...HEAD
+[Unreleased]: https://github.com/vstoianov/amazcgm-android/compare/v1.11...HEAD
+[1.11]: https://github.com/vstoianov/amazcgm-android/releases/tag/v1.11
 [1.10]: https://github.com/vstoianov/amazcgm-android/releases/tag/v1.10
 [1.9]: https://github.com/vstoianov/amazcgm-android/commit/79baf7f
 [1.4]: https://github.com/vstoianov/amazcgm-android/commit/c3bb3d7

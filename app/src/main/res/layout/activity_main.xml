@@ -396,45 +396,11 @@
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/shareJsonButton"
-                            android:layout_width="0dp"
-                            android:layout_height="64dp"
-                            android:layout_marginEnd="8dp"
-                            android:layout_weight="1"
-                            android:enabled="false"
-                            android:text="@string/share_json"
-                            android:textAppearance="?attr/textAppearanceTitleSmall"
-                            app:icon="@drawable/ic_share" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/copyJsonButton"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="0dp"
-                            android:layout_height="64dp"
-                            android:layout_weight="1"
-                            android:enabled="false"
-                            android:text="@string/copy_json"
-                            android:textAppearance="?attr/textAppearanceTitleSmall"
-                            app:icon="@drawable/ic_copy" />
-
-                    </LinearLayout>
-
-                    <com.google.android.material.divider.MaterialDivider
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginVertical="20dp" />
-
                     <!-- Direct Bluetooth -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
