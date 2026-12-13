@@ -56,6 +56,14 @@ class ScanBlePeripheral(
     private var server: BluetoothGattServer? = null
     private var advertiser: BluetoothLeAdvertiser? = null
     private var advertisingSet: AdvertisingSet? = null
+    /** Callback of the one set this object wants on air; a set started under any other is stale. */
+    private var setCallback: SetCallback? = null
+    private var setGen = 0
+    /** Scan-response updates Android confirmed or refused in the current carousel cycle. */
+    @Volatile private var responseOk = 0
+    @Volatile private var responseFail = 0
+    /** A new scan that arrived while the set's start was still pending. */
+    private var pendingUpdate: String? = null
     private var carousel: List<ByteArray> = emptyList()
     private var carouselIndex = 0
     private var dataChar: BluetoothGattCharacteristic? = null
@@ -78,6 +86,12 @@ class ScanBlePeripheral(
             val set = advertisingSet ?: return
             if (!advertising || carousel.size < 2) return
             carouselIndex = (carouselIndex + 1) % carousel.size
+            if (carouselIndex == 0) {
+                // Once per full cycle: did Android accept every frame change?
+                Log.i(TAG, "carousel cycle ok=$responseOk fail=$responseFail frames=${carousel.size}")
+                responseOk = 0
+                responseFail = 0
+            }
             try {
                 set.setScanResponseData(scanResponseFor(carousel[carouselIndex]))
             } catch (e: Exception) {
@@ -133,9 +147,14 @@ class ScanBlePeripheral(
             // Android only advertises the adapter name, so rename while visible.
             takeName(adapter)
             val crc = ScanFrames.crc32(json.toByteArray(StandardCharsets.UTF_8))
-            // Restart the advert when the scan changed so the CRC is current.
-            if (advertising && crc != advertisedCrc) stopAdvertising()
-            if (!advertising) {
+            // A new scan updates the running set in place. Stopping and restarting
+            // raced in the Bluetooth stack and left the old scan on air next to the new one.
+            if (advertising && crc != advertisedCrc) {
+                updateAdvertising(json)
+                listener.onStateChanged(
+                    if (advertisingSet != null) State.VISIBLE else State.STARTING, visibleUntil
+                )
+            } else if (!advertising) {
                 // VISIBLE is reported from onStartSuccess, once Android confirms it.
                 listener.onStateChanged(State.STARTING, visibleUntil)
                 startAdvertising(adv, json)
@@ -230,6 +249,18 @@ class ScanBlePeripheral(
         return true
     }
 
+    /** Primary advert: flags 3 + name 2+6 + 16-bit UUID list 4 + service data 9 = 24 bytes. */
+    private fun primaryFor(bytes: ByteArray): AdvertiseData {
+        // The watch matches the name "AMZCGM" first, like it matches "ABBOTT…" for the sensor.
+        val service = ParcelUuid(ScanFrames.SERVICE_UUID)
+        return AdvertiseData.Builder()
+            .setIncludeDeviceName(true)
+            .setIncludeTxPowerLevel(false)
+            .addServiceUuid(service)
+            .addServiceData(service, ScanFrames.serviceData(bytes))
+            .build()
+    }
+
     @SuppressLint("MissingPermission")
     private fun startAdvertising(adv: BluetoothLeAdvertiser, json: String) {
         val bytes = json.toByteArray(StandardCharsets.UTF_8)
@@ -242,15 +273,6 @@ class ScanBlePeripheral(
             .setInterval(AdvertisingSetParameters.INTERVAL_LOW)
             .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
             .build()
-        // Primary advert: flags 3 + name 2+6 + 16-bit UUID list 4 + service data 9 = 24 bytes.
-        // The watch matches the name "AMZCGM" first, like it matches "ABBOTT…" for the sensor.
-        val service = ParcelUuid(ScanFrames.SERVICE_UUID)
-        val data = AdvertiseData.Builder()
-            .setIncludeDeviceName(true)
-            .setIncludeTxPowerLevel(false)
-            .addServiceUuid(service)
-            .addServiceData(service, ScanFrames.serviceData(bytes))
-            .build()
         // Scan response: one carousel frame at a time, rotated by [rotate].
         carousel = if (withScanResponse) ScanFrames.carouselFrames(bytes) else emptyList()
         carouselIndex = 0
@@ -258,7 +280,38 @@ class ScanBlePeripheral(
         advertiser = adv
         advertisedCrc = ScanFrames.crc32(bytes)
         advertising = true
-        adv.startAdvertisingSet(params, data, scanResponse, null, null, advertiseCallback)
+        pendingUpdate = null
+        // A fresh callback per start: a late start of an older set is recognised and stopped.
+        val cb = SetCallback(++setGen)
+        setCallback = cb
+        Log.i(TAG, "adv start gen=${cb.gen} crc=${java.lang.Long.toHexString(advertisedCrc)} frames=${carousel.size}")
+        adv.startAdvertisingSet(params, primaryFor(bytes), scanResponse, null, null, cb)
+    }
+
+    /**
+     * Swap the scan on the running set: new service-data CRC and new carousel.
+     * While the start is still pending, [SetCallback] applies the new data once it lands.
+     */
+    @SuppressLint("MissingPermission")
+    private fun updateAdvertising(json: String) {
+        val bytes = json.toByteArray(StandardCharsets.UTF_8)
+        advertisedCrc = ScanFrames.crc32(bytes)
+        carousel = if (withScanResponse) ScanFrames.carouselFrames(bytes) else emptyList()
+        carouselIndex = 0
+        Log.i(TAG, "adv update crc=${java.lang.Long.toHexString(advertisedCrc)} frames=${carousel.size}")
+        val set = advertisingSet
+        if (set == null) {
+            pendingUpdate = json
+            return
+        }
+        try {
+            set.setAdvertisingData(primaryFor(bytes))
+            carousel.firstOrNull()?.let { set.setScanResponseData(scanResponseFor(it)) }
+        } catch (e: Exception) {
+            Log.w(TAG, "adv update", e)
+        }
+        main.removeCallbacks(rotate)
+        if (carousel.size > 1) main.postDelayed(rotate, CAROUSEL_STEP_MS)
     }
 
     private fun scanResponseFor(frame: ByteArray): AdvertiseData =
@@ -272,33 +325,64 @@ class ScanBlePeripheral(
         main.removeCallbacks(rotate)
         advertisingSet = null
         carousel = emptyList()
-        if (!advertising) return
         advertising = false
         advertisedCrc = -1L
+        pendingUpdate = null
+        // Always stop the wanted set, whatever the flags say, and retire its generation.
+        val cb = setCallback ?: return
+        setCallback = null
+        setGen++
+        Log.i(TAG, "adv stop gen=${cb.gen}")
         try {
-            advertiser?.stopAdvertisingSet(advertiseCallback)
+            advertiser?.stopAdvertisingSet(cb)
         } catch (_: Exception) {
         }
     }
 
-    private val advertiseCallback = object : AdvertisingSetCallback() {
+    /** One per started set. [gen] tells the wanted set from a late, stale one. */
+    private inner class SetCallback(val gen: Int) : AdvertisingSetCallback() {
+        private fun current() = setCallback === this && gen == setGen
+
+        @SuppressLint("MissingPermission")
         override fun onAdvertisingSetStarted(set: AdvertisingSet?, txPower: Int, status: Int) {
             main.post {
+                if (status == ADVERTISE_SUCCESS && (!current() || !advertising)) {
+                    // Started after it was superseded or stopped: take it off air now.
+                    Log.i(TAG, "stale set stopped gen=$gen")
+                    // stopAdvertisingSet(this) is a no-op once this callback was
+                    // stopped before (its wrapper is gone), so turn the set itself off.
+                    try {
+                        set?.enableAdvertising(false, 0, 0)
+                    } catch (_: Exception) {
+                    }
+                    try {
+                        advertiser?.stopAdvertisingSet(this)
+                    } catch (_: Exception) {
+                    }
+                    return@post
+                }
+                if (!current()) return@post
                 if (status == ADVERTISE_SUCCESS) {
-                    if (!advertising) return@post
                     advertisingSet = set
-                    Log.i(TAG, "advertising, carousel ${carousel.size} frames")
+                    Log.i(TAG, "adv on gen=$gen carousel ${carousel.size} frames")
+                    // A scan that changed while the start was pending goes out now.
+                    pendingUpdate?.let {
+                        pendingUpdate = null
+                        updateAdvertising(it)
+                    }
                     listener.onStateChanged(State.VISIBLE, visibleUntil)
                     main.removeCallbacks(rotate)
                     if (carousel.size > 1) main.postDelayed(rotate, CAROUSEL_STEP_MS)
                     return@post
                 }
-                Log.w(TAG, "advertise failed $status")
+                Log.w(TAG, "advertise failed $status gen=$gen")
                 // A failed start already released the callback inside Android.
+                setCallback = null
                 advertising = false
                 when {
                     status == ADVERTISE_FAILED_ALREADY_STARTED -> {
                         advertising = true
+                        setCallback = this
                         listener.onStateChanged(State.VISIBLE, visibleUntil)
                     }
                     status == ADVERTISE_FAILED_DATA_TOO_LARGE && withScanResponse -> {
@@ -318,8 +402,17 @@ class ScanBlePeripheral(
             main.post { if (advertisingSet === set) advertisingSet = null }
         }
 
+        override fun onAdvertisingDataSet(set: AdvertisingSet?, status: Int) {
+            if (status != ADVERTISE_SUCCESS) Log.w(TAG, "adv data set failed $status")
+        }
+
         override fun onScanResponseDataSet(set: AdvertisingSet?, status: Int) {
-            if (status != ADVERTISE_SUCCESS) Log.w(TAG, "scan response set failed $status")
+            if (status == ADVERTISE_SUCCESS) {
+                responseOk++
+            } else {
+                responseFail++
+                Log.w(TAG, "scan response set failed $status")
+            }
         }
     }
 

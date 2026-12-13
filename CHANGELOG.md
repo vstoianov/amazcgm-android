@@ -4,6 +4,9 @@ All notable changes to the AmazCGM phone app (called Libre2 Key up to 1.9) are l
 
 ## [1.12] - 2026-12-13
 
+### Fixed
+- A new scan replaces the previous one in the Bluetooth advert instead of restarting it. A restart could leave the previous scan on air next to the new one, and the watch then reported **Up to date** and kept the old unlock data. Any leftover advert is now switched off as soon as it appears.
+
 ### Changed
 - **Sync from phone** no longer needs the watch to connect to the phone. The phone's Bluetooth advert now cycles the scan in small pieces (a Dexcom code takes about 1 second, a Libre scan about 5), and the watch reads them while it searches. On the Amazfit Active 3 Premium the watch connected to the phone but the transfer never started, so Sync always failed. The connection-based transfer stays for older watch versions.
 - The scan response carries carousel frames (`AZ`, version `0x02`, CRC32, `[seq][total][payload]`) instead of the `AMZCGM` marker. The CRC is still in the service data.
