@@ -30,7 +30,7 @@ The phone app also sets up FreeStyle Libre 2 / 2+ (US), Libre 3 / 3+ (NFC scan) 
 | Advert | name `AMZCGM`, service UUID `AC10`, service data `[0x01][CRC32 LE]` |
 | Scan response (carousel) | manufacturer data, company `0xFFFF`: `AZ`, version `0x02`, CRC32 LE of the JSON, then `[seq][total][≤18 bytes of JSON]`. The next frame replaces it every 250 ms, so a watch collects the whole JSON while scanning, without connecting |
 
-The watch compares the advert CRC with its stored scan and skips the transfer when they match. Anyone nearby could read the scan while the phone is visible, so visibility is limited to 10 minutes and ends after the first transfer.
+The watch compares the advert CRC with its stored scan and skips the transfer when they match. Anyone nearby could read the scan while the phone is visible, so visibility is limited to 10 minutes. A watch that connects (older AmazCGM watch versions) ends it after the transfer. A watch that reads the adverts does not, so the window runs its full 10 minutes.
 
 To check the phone side without a watch, run the bench script on a laptop with Bluetooth:
 
