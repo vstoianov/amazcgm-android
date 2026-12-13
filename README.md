@@ -18,7 +18,7 @@ The phone app also sets up FreeStyle Libre 2 / 2+ (US), Libre 3 / 3+ (NFC scan) 
 
 ### Direct Bluetooth
 
-**Sync from phone** pulls the scan straight from this phone, without Zepp. This needs the **Nearby devices** permission. The watch reads the scan from the phone's Bluetooth adverts while it searches, so it does not have to connect to the phone. Some watches, such as the Active 3 Premium, could not finish a connection to their own Zepp phone. While visible, the phone calls itself **AMZCGM** in Bluetooth; its normal name is restored afterwards.
+**Sync from phone** pulls the scan straight from this phone, without Zepp. This needs the **Nearby devices** permission. The watch reads the scan from the phone's Bluetooth adverts while it searches, so it does not have to connect to the phone. Some watches, such as the Active 3 Premium, could not finish a connection to their own Zepp phone. This needs AmazCGM 1.9.4 or later on the watch. Watches that miss pieces of the advert connect to the phone after 3 seconds and download the scan that way, as older watch versions always do. Tap **Sync from phone** only once: each attempt pauses the watch's sensor link for a few seconds. While visible, the phone calls itself **AMZCGM** in Bluetooth; its normal name is restored afterwards.
 
 ## Bluetooth protocol
 

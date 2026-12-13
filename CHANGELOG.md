@@ -2,13 +2,20 @@
 
 All notable changes to the AmazCGM phone app (called Libre2 Key up to 1.9) are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions match `versionName` in `app/build.gradle.kts` and the `v<version>` git tags.
 
+## [Unreleased]
+
 ## [1.12] - 2026-12-13
+
+Verified with AmazCGM 1.9.4 on the watch, with a Libre 2+ (EU) and a Dexcom ONE+ sensor, including on the Amazfit Active 3 Premium.
+
+### Added
+- Logcat line `carousel cycle ok=N fail=M` (tag `ScanBlePeripheral`) after each round of the advert carousel, to check that Android accepted every piece.
 
 ### Fixed
 - A new scan replaces the previous one in the Bluetooth advert instead of restarting it. A restart could leave the previous scan on air next to the new one, and the watch then reported **Up to date** and kept the old unlock data. Any leftover advert is now switched off as soon as it appears.
 
 ### Changed
-- **Sync from phone** no longer needs the watch to connect to the phone. The phone's Bluetooth advert now cycles the scan in small pieces (a Dexcom code takes about 1 second, a Libre scan about 5), and the watch reads them while it searches. On the Amazfit Active 3 Premium the watch connected to the phone but the transfer never started, so Sync always failed. The connection-based transfer stays for older watch versions.
+- **Sync from phone** no longer needs the watch to connect to the phone. The phone's Bluetooth advert now cycles the scan in small pieces (a Dexcom code takes about 1 second, a Libre scan about 5), and the watch reads them while it searches. This needs AmazCGM 1.9.4 or later on the watch. On the Amazfit Active 3 Premium the watch connected to the phone but the transfer never started, so Sync always failed. Watches that report the phone's advert only once per search and miss pieces connect to the phone after 3 seconds and use the connection-based transfer, which also stays for older watch versions.
 - The scan response carries carousel frames (`AZ`, version `0x02`, CRC32, `[seq][total][payload]`) instead of the `AMZCGM` marker. The CRC is still in the service data.
 
 ## [1.11] - 2026-12-08
@@ -50,7 +57,8 @@ All notable changes to the AmazCGM phone app (called Libre2 Key up to 1.9) are l
 ### Added
 - First public version: NFC scan of FreeStyle Libre 2 / 2+ (EU), BLE streaming enable, unlock data and factory calibration exported as JSON for AmazCGM.
 
-[Unreleased]: https://github.com/vstoianov/amazcgm-android/compare/v1.11...HEAD
+[Unreleased]: https://github.com/vstoianov/amazcgm-android/compare/v1.12...HEAD
+[1.12]: https://github.com/vstoianov/amazcgm-android/releases/tag/v1.12
 [1.11]: https://github.com/vstoianov/amazcgm-android/releases/tag/v1.11
 [1.10]: https://github.com/vstoianov/amazcgm-android/releases/tag/v1.10
 [1.9]: https://github.com/vstoianov/amazcgm-android/commit/79baf7f
