@@ -18,7 +18,7 @@ The phone app also sets up FreeStyle Libre 2 / 2+ (US), Libre 3 / 3+ (NFC scan) 
 
 ### Direct Bluetooth
 
-**Sync from phone** pulls the scan straight from this phone, without Zepp. This needs the **Nearby devices** permission. While visible, the phone calls itself **AMZCGM** in Bluetooth; its normal name is restored afterwards.
+**Sync from phone** pulls the scan straight from this phone, without Zepp. This needs the **Nearby devices** permission. The watch reads the scan from the phone's Bluetooth adverts while it searches, so it does not have to connect to the phone. Some watches, such as the Active 3 Premium, could not finish a connection to their own Zepp phone. While visible, the phone calls itself **AMZCGM** in Bluetooth; its normal name is restored afterwards.
 
 ## Bluetooth protocol
 
@@ -27,7 +27,8 @@ The phone app also sets up FreeStyle Libre 2 / 2+ (US), Libre 3 / 3+ (NFC scan) 
 | Service | `AC10` (`0000ac10-0000-1000-8000-00805f9b34fb`) |
 | Control, write | `AC11`: the watch writes `GET`, then `ACK` |
 | Data, notify | `AC12`: frames `[seq][total][≤18 bytes of JSON]` |
-| Advert | name `AMZCGM`, service UUID `AC10`, service data `[0x01][CRC32 LE]`; scan response: manufacturer data, company `0xFFFF`: `AMZCGM`, version `0x01`, CRC32 LE |
+| Advert | name `AMZCGM`, service UUID `AC10`, service data `[0x01][CRC32 LE]` |
+| Scan response (carousel) | manufacturer data, company `0xFFFF`: `AZ`, version `0x02`, CRC32 LE of the JSON, then `[seq][total][≤18 bytes of JSON]`. The next frame replaces it every 250 ms, so a watch collects the whole JSON while scanning, without connecting |
 
 The watch compares the advert CRC with its stored scan and skips the transfer when they match. Anyone nearby could read the scan while the phone is visible, so visibility is limited to 10 minutes and ends after the first transfer.
 

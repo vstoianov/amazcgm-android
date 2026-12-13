@@ -12,9 +12,10 @@ import android.bluetooth.BluetoothGattServerCallback
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
-import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
-import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.AdvertisingSet
+import android.bluetooth.le.AdvertisingSetCallback
+import android.bluetooth.le.AdvertisingSetParameters
 import android.bluetooth.le.BluetoothLeAdvertiser
 import android.content.Context
 import android.content.pm.PackageManager
@@ -29,9 +30,12 @@ import java.nio.charset.StandardCharsets
  * Bluetooth LE peripheral that hands the scan JSON to AmazCGM directly,
  * without the Zepp app, the iPhone or Wi‑Fi.
  *
- * Advertises only inside a visibility window. The watch connects, enables
- * notifications on [ScanFrames.DATA_UUID], writes `GET` to
- * [ScanFrames.CONTROL_UUID], receives the frames, and writes `ACK`.
+ * Advertises only inside a visibility window. The scan response cycles the
+ * JSON through [ScanFrames.carouselFrames], so the watch can read it while
+ * scanning, without a connection (some watches never finish GATT discovery
+ * against their own Zepp phone). Older watch builds still connect, enable
+ * notifications on [ScanFrames.DATA_UUID], write `GET` to
+ * [ScanFrames.CONTROL_UUID], receive the frames, and write `ACK`.
  * All callbacks are handled on the main thread.
  */
 class ScanBlePeripheral(
@@ -51,6 +55,9 @@ class ScanBlePeripheral(
     private val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
     private var server: BluetoothGattServer? = null
     private var advertiser: BluetoothLeAdvertiser? = null
+    private var advertisingSet: AdvertisingSet? = null
+    private var carousel: List<ByteArray> = emptyList()
+    private var carouselIndex = 0
     private var dataChar: BluetoothGattCharacteristic? = null
     private var advertising = false
     private var visibleUntil = 0L
@@ -63,6 +70,22 @@ class ScanBlePeripheral(
     private val pending = HashMap<String, ArrayDeque<ByteArray>>()
 
     private val windowEnd = Runnable { stop(State.OFF) }
+
+    /** Puts the next carousel frame in the scan response. */
+    private val rotate = object : Runnable {
+        @SuppressLint("MissingPermission")
+        override fun run() {
+            val set = advertisingSet ?: return
+            if (!advertising || carousel.size < 2) return
+            carouselIndex = (carouselIndex + 1) % carousel.size
+            try {
+                set.setScanResponseData(scanResponseFor(carousel[carouselIndex]))
+            } catch (e: Exception) {
+                Log.w(TAG, "carousel", e)
+            }
+            main.postDelayed(this, CAROUSEL_STEP_MS)
+        }
+    }
 
     fun hasPermissions(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
@@ -210,11 +233,14 @@ class ScanBlePeripheral(
     @SuppressLint("MissingPermission")
     private fun startAdvertising(adv: BluetoothLeAdvertiser, json: String) {
         val bytes = json.toByteArray(StandardCharsets.UTF_8)
-        val settings = AdvertiseSettings.Builder()
-            .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
-            .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
+        // Legacy, connectable and scannable: every Zepp watch can see it, and
+        // older watch builds can still connect for the GATT transfer.
+        val params = AdvertisingSetParameters.Builder()
+            .setLegacyMode(true)
             .setConnectable(true)
-            .setTimeout(0)
+            .setScannable(true)
+            .setInterval(AdvertisingSetParameters.INTERVAL_LOW)
+            .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
             .build()
         // Primary advert: flags 3 + name 2+6 + 16-bit UUID list 4 + service data 9 = 24 bytes.
         // The watch matches the name "AMZCGM" first, like it matches "ABBOTT…" for the sensor.
@@ -225,66 +251,81 @@ class ScanBlePeripheral(
             .addServiceUuid(service)
             .addServiceData(service, ScanFrames.serviceData(bytes))
             .build()
-        // Scan response: manufacturer data for scanners that only look there.
-        val scanResponse = if (withScanResponse) {
-            AdvertiseData.Builder()
-                .setIncludeDeviceName(false)
-                .addManufacturerData(ScanFrames.COMPANY_ID, ScanFrames.advertPayload(bytes))
-                .build()
-        } else {
-            null
-        }
+        // Scan response: one carousel frame at a time, rotated by [rotate].
+        carousel = if (withScanResponse) ScanFrames.carouselFrames(bytes) else emptyList()
+        carouselIndex = 0
+        val scanResponse = carousel.firstOrNull()?.let { scanResponseFor(it) }
         advertiser = adv
         advertisedCrc = ScanFrames.crc32(bytes)
         advertising = true
-        adv.startAdvertising(settings, data, scanResponse, advertiseCallback)
+        adv.startAdvertisingSet(params, data, scanResponse, null, null, advertiseCallback)
     }
+
+    private fun scanResponseFor(frame: ByteArray): AdvertiseData =
+        AdvertiseData.Builder()
+            .setIncludeDeviceName(false)
+            .addManufacturerData(ScanFrames.COMPANY_ID, frame)
+            .build()
 
     @SuppressLint("MissingPermission")
     private fun stopAdvertising() {
+        main.removeCallbacks(rotate)
+        advertisingSet = null
+        carousel = emptyList()
         if (!advertising) return
         advertising = false
         advertisedCrc = -1L
         try {
-            advertiser?.stopAdvertising(advertiseCallback)
+            advertiser?.stopAdvertisingSet(advertiseCallback)
         } catch (_: Exception) {
         }
     }
 
-    private val advertiseCallback = object : AdvertiseCallback() {
-        override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
+    private val advertiseCallback = object : AdvertisingSetCallback() {
+        override fun onAdvertisingSetStarted(set: AdvertisingSet?, txPower: Int, status: Int) {
             main.post {
-                if (advertising) listener.onStateChanged(State.VISIBLE, visibleUntil)
-            }
-        }
-
-        override fun onStartFailure(errorCode: Int) {
-            Log.w(TAG, "advertise failed $errorCode")
-            main.post {
+                if (status == ADVERTISE_SUCCESS) {
+                    if (!advertising) return@post
+                    advertisingSet = set
+                    Log.i(TAG, "advertising, carousel ${carousel.size} frames")
+                    listener.onStateChanged(State.VISIBLE, visibleUntil)
+                    main.removeCallbacks(rotate)
+                    if (carousel.size > 1) main.postDelayed(rotate, CAROUSEL_STEP_MS)
+                    return@post
+                }
+                Log.w(TAG, "advertise failed $status")
+                // A failed start already released the callback inside Android.
+                advertising = false
                 when {
-                    errorCode == ADVERTISE_FAILED_ALREADY_STARTED -> {
+                    status == ADVERTISE_FAILED_ALREADY_STARTED -> {
+                        advertising = true
                         listener.onStateChanged(State.VISIBLE, visibleUntil)
                     }
-                    errorCode == ADVERTISE_FAILED_DATA_TOO_LARGE && withScanResponse -> {
-                        // Retry once with the primary advert only.
+                    status == ADVERTISE_FAILED_DATA_TOO_LARGE && withScanResponse -> {
+                        // Retry once with the primary advert only (GATT transfer still works).
                         withScanResponse = false
-                        advertising = false
                         val adv = advertiser
                         val json = jsonProvider()
                         if (adv != null && !json.isNullOrBlank()) startAdvertising(adv, json)
-                        else stop(State.ERROR, errorCode)
+                        else stop(State.ERROR, status)
                     }
-                    else -> {
-                        advertising = false
-                        stop(State.ERROR, errorCode)
-                    }
+                    else -> stop(State.ERROR, status)
                 }
             }
+        }
+
+        override fun onAdvertisingSetStopped(set: AdvertisingSet?) {
+            main.post { if (advertisingSet === set) advertisingSet = null }
+        }
+
+        override fun onScanResponseDataSet(set: AdvertisingSet?, status: Int) {
+            if (status != ADVERTISE_SUCCESS) Log.w(TAG, "scan response set failed $status")
         }
     }
 
     private val callback = object : BluetoothGattServerCallback() {
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
+            Log.i(TAG, "gatt ${device.address} status $status state $newState")
             main.post {
                 if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     val key = device.address
@@ -440,6 +481,8 @@ class ScanBlePeripheral(
         private const val KEY_SAVED_NAME = "bt_name_saved"
         const val WINDOW_MS = 10L * 60L * 1000L
         private const val CLOSE_AFTER_ACK_MS = 5_000L
+        /** Scan-response rotation: a ~90 B Dexcom scan cycles in ~1.25 s, ~350 B Libre in ~5 s. */
+        private const val CAROUSEL_STEP_MS = 250L
 
         /** True when the adapter is present and switched on. */
         fun bluetoothOn(context: Context): Boolean {

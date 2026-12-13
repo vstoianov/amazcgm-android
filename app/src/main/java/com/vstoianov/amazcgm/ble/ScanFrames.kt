@@ -30,6 +30,13 @@ object ScanFrames {
     const val DEFAULT_PAYLOAD = 18
     const val MAX_FRAMES = 255
 
+    /** Advert carousel (wire v2): frames ride in the scan response, no connection. */
+    const val VERSION_CAROUSEL: Byte = 2
+    val CAROUSEL_MAGIC: ByteArray = "AZ".toByteArray(StandardCharsets.US_ASCII)
+    const val CAROUSEL_PAYLOAD = 18
+    /** Legacy scan response: 31 - AD length - AD type - company ID. */
+    const val MAX_MANUFACTURER_PAYLOAD = 27
+
     const val CMD_GET = "GET"
     const val CMD_ACK = "ACK"
 
@@ -60,6 +67,24 @@ object ScanFrames {
             ((crc shr 16) and 0xFF).toByte(),
             ((crc shr 24) and 0xFF).toByte()
         )
+    }
+
+    /**
+     * Carousel frames for the scan response, so the watch needs no GATT link:
+     * `"AZ" | 0x02 | crc32 LE | seq | total | payload<=18` = 27 bytes, the most
+     * legacy manufacturer data holds after the company ID. Every frame names the
+     * whole JSON's CRC, so frames of two different scans never mix.
+     */
+    fun carouselFrames(json: ByteArray): List<ByteArray> {
+        val crc = crc32(json)
+        val header = CAROUSEL_MAGIC + byteArrayOf(
+            VERSION_CAROUSEL,
+            (crc and 0xFF).toByte(),
+            ((crc shr 8) and 0xFF).toByte(),
+            ((crc shr 16) and 0xFF).toByte(),
+            ((crc shr 24) and 0xFF).toByte()
+        )
+        return frames(json, CAROUSEL_PAYLOAD).map { header + it }
     }
 
     /** Splits [json] into notification frames of at most [payload] + 2 bytes. */
