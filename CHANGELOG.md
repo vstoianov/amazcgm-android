@@ -2,7 +2,7 @@
 
 All notable changes to the AmazCGM phone app (called Libre2 Key up to 1.9) are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions match `versionName` in `app/build.gradle.kts` and the `v<version>` git tags.
 
-## [Unreleased]
+## [1.12] - 2026-12-13
 
 ### Changed
 - **Sync from phone** no longer needs the watch to connect to the phone. The phone's Bluetooth advert now cycles the scan in small pieces (a Dexcom code takes about 1 second, a Libre scan about 5), and the watch reads them while it searches. On the Amazfit Active 3 Premium the watch connected to the phone but the transfer never started, so Sync always failed. The connection-based transfer stays for older watch versions.
